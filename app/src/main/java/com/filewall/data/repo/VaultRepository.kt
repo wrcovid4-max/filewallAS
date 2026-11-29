@@ -443,6 +443,10 @@ class VaultRepository(
         output.toByteArray()
     }
 
+    suspend fun hasLocalBlob(item: VaultItem): Boolean = withContext(Dispatchers.IO) {
+        blobFor(item).isFile
+    }
+
     /** Receives bytes decrypted with the portable sync passphrase, then seals them with this device's Keystore key. */
     suspend fun writeIncomingBlob(item: VaultItem, plaintext: ByteArray) = withContext(Dispatchers.IO) {
         File(blobDir, item.blobName).outputStream().use { output ->

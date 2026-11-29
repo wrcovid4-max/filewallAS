@@ -33,8 +33,8 @@ class FirebaseSyncManager(private val auth: FirebaseAuthManager) {
 
     // ------------------------------------------------------------------ push
 
-    suspend fun pushFile(item: VaultItem, checksum: String?) {
-        val doc = SyncMappers.toFileDoc(item, uid(), checksum, now())
+    suspend fun pushFile(item: VaultItem, checksum: String?, status: String = if (checksum == null) FileDoc.STATUS_METADATA_ONLY else FileDoc.STATUS_READY) {
+        val doc = SyncMappers.toFileDoc(item, uid(), checksum, now(), status)
         files().document(doc.id).set(doc.toMap(), SetOptions.merge()).await()
     }
 

@@ -144,12 +144,12 @@ class SyncCoordinator(
                     SyncReconciler.Action.UPSERT_LOCAL -> {
                         val doc = remoteFiles.first { it.id == id }
                         repository.upsertRemoteItem(SyncMappers.toVaultItem(doc))
-                        if (passphrase != null) {
+                        if (passphrase != null && doc.status == FileDoc.STATUS_READY) {
                             runCatching {
                                 val cipher = sync.downloadBytes(id)
                                 val plain = SyncCrypto.decrypt(cipher, passphrase)
                                 repository.writeIncomingBlob(SyncMappers.toVaultItem(doc), plain)
-                            }
+                            }.onFailure { bytesSkipped++ }
                         } else {
                             bytesSkipped++
                         }
@@ -168,11 +168,31 @@ class SyncCoordinator(
                                     sha256(cipher)
                                 }.getOrNull()
                             } ?: run { bytesSkipped++; null }
-                            sync.pushFile(item, checksum)
+                            sync.pushFile(
+                                item,
+                                checksum,
+                                if (checksum == null) FileDoc.STATUS_METADATA_ONLY else FileDoc.STATUS_READY,
+                            )
                         }
                         pushed++
                     }
-                    SyncReconciler.Action.NONE -> Unit
+                    SyncReconciler.Action.NONE -> {
+                        val item = localItems.firstOrNull { it.id == id }
+                        val doc = remoteFiles.firstOrNull { it.id == id }
+                        if (passphrase != null && item != null && doc?.status == FileDoc.STATUS_METADATA_ONLY &&
+                            repository.hasLocalBlob(item)
+                        ) {
+                            runCatching {
+                                val plain = repository.plaintextBlobBytes(item)
+                                val cipher = SyncCrypto.encrypt(plain, passphrase)
+                                sync.uploadBytes(id, cipher)
+                                sync.pushFile(item, sha256(cipher))
+                                pushed++
+                            }.onFailure { error ->
+                                _status.value = SyncStatus.Error(error.message ?: "File upload failed")
+                            }
+                        }
+                    }
                 }
             }
             passphrase?.fill('\u0000')

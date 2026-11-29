@@ -18,6 +18,7 @@ object SyncMappers {
         ownerUid: String,
         checksum: String?,
         updatedAt: Long,
+        status: String = FileDoc.STATUS_READY,
     ): FileDoc = FileDoc(
         id = item.id,
         ownerUid = ownerUid,
@@ -34,7 +35,7 @@ object SyncMappers {
         hidden = item.hidden,
         archived = item.archived,
         deletedAt = item.deletedAt,
-        status = FileDoc.STATUS_READY,
+        status = status,
         createdAt = item.addedAt,
         updatedAt = updatedAt,
     )

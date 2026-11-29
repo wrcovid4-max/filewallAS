@@ -62,6 +62,7 @@ data class FileDoc(
     companion object {
         const val STATUS_UPLOADING = "uploading"
         const val STATUS_READY = "ready"
+        const val STATUS_METADATA_ONLY = "metadata_only"
 
         fun storagePath(uid: String, id: String) = "users/$uid/files/$id"
         fun thumbPath(uid: String, id: String) = "users/$uid/thumbs/$id"
