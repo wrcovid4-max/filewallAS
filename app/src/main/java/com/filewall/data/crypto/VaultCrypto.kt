@@ -274,16 +274,14 @@ class VaultCrypto {
          * cipher would.
          */
         fun counterFor(iv: ByteArray, blockIndex: Long): ByteArray {
+            require(blockIndex >= 0) { "Negative CTR block index" }
             val counter = iv.copyOf()
-            var remaining = blockIndex
-            var carry = 0L
-            var index = counter.size - 1
-            while (index >= 0 && (remaining != 0L || carry != 0L)) {
-                val sum = (counter[index].toLong() and 0xFF) + (remaining and 0xFF) + carry
+            var addend = blockIndex
+            for (index in counter.lastIndex downTo 0) {
+                val sum = (counter[index].toLong() and 0xFF) + (addend and 0xFF)
                 counter[index] = (sum and 0xFF).toByte()
-                carry = sum ushr 8
-                remaining = remaining ushr 8
-                index--
+                // Fold both the next block-index byte and this byte's carry into one value.
+                addend = (addend ushr 8) + (sum ushr 8)
             }
             return counter
         }
