@@ -162,7 +162,7 @@ class SyncCoordinator(
                         localItems.firstOrNull { it.id == id }?.let { item ->
                             val checksum = passphrase?.let { pp ->
                                 runCatching {
-                                    val plain = repository.encryptedBlobBytes(item)
+                                    val plain = repository.plaintextBlobBytes(item)
                                     val cipher = SyncCrypto.encrypt(plain, pp)
                                     sync.uploadBytes(id, cipher)
                                     sha256(cipher)

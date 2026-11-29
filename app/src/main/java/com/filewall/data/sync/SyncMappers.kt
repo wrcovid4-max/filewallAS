@@ -49,7 +49,7 @@ object SyncMappers {
         hidden = doc.hidden,
         category = runCatching { FileCategory.valueOf(doc.category) }.getOrDefault(FileCategory.OTHER),
         blobName = "${doc.id}.fw",
-        thumbName = doc.thumbPath?.let { "${doc.id}.fw" },
+        thumbName = null, // Thumbnails are local caches and are regenerated after a remote file download.
         width = doc.width,
         height = doc.height,
         deletedAt = doc.deletedAt,

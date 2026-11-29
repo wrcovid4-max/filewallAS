@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.UUID
@@ -435,21 +436,18 @@ class VaultRepository(
 
     suspend fun findFolder(id: String): VaultFolder? = withContext(Dispatchers.IO) { dao.findFolder(id) }
 
-    /** Raw ciphertext bytes exactly as they sit on disk — what a Tier-A cloud sync uploads. */
-    suspend fun encryptedBlobBytes(item: VaultItem): ByteArray = withContext(Dispatchers.IO) {
-        blobFor(item).readBytes()
+    /** Plaintext payload for portable cloud encryption; device-specific Keystore ciphertext never leaves this device. */
+    suspend fun plaintextBlobBytes(item: VaultItem): ByteArray = withContext(Dispatchers.IO) {
+        val output = ByteArrayOutputStream()
+        crypto.decrypt(blobFor(item), output)
+        output.toByteArray()
     }
 
-    /**
-     * Writes bytes pulled from the cloud straight to the local blob path for [item], without
-     * re-encrypting them with this device's Keystore key. Used by [com.filewall.data.sync.
-     * SyncCoordinator] when it downloads a file another device pushed: the bytes it receives
-     * are already ciphertext under the *portable* sync key (see `SyncCrypto`), not this
-     * device's non-exportable Keystore key, so they are written through verbatim and decrypted
-     * with the sync key at read time — never with [crypto].
-     */
-    suspend fun writeIncomingBlob(item: VaultItem, bytes: ByteArray) = withContext(Dispatchers.IO) {
-        File(blobDir, item.blobName).writeBytes(bytes)
+    /** Receives bytes decrypted with the portable sync passphrase, then seals them with this device's Keystore key. */
+    suspend fun writeIncomingBlob(item: VaultItem, plaintext: ByteArray) = withContext(Dispatchers.IO) {
+        File(blobDir, item.blobName).outputStream().use { output ->
+            crypto.encrypt(plaintext.inputStream(), output)
+        }
     }
 
     /** Upserts a row that originated remotely (see [SyncReconciler.Action.UPSERT_LOCAL]). */
