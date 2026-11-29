@@ -42,11 +42,7 @@ class CtrCounterTest {
     fun `carry ripples across several bytes`() {
         val iv = counter(0xFF, 0xFF, 0xFF, 0xFF)
         val actual = VaultCrypto.counterFor(iv, 1)
-        assertArrayEquals(
-            "Counter tail mismatch: " + actual.takeLast(5).joinToString { (it.toInt() and 0xFF).toString(16) },
-            counter(0, 0, 0, 0),
-            actual.copyOfRange(12, 16),
-        )
+        assertArrayEquals(counter(0, 0, 0, 0).copyOfRange(12, 16), actual.copyOfRange(12, 16))
         // The carry must have propagated further left, not been dropped.
         assertArrayEquals(byteArrayOf(1), VaultCrypto.counterFor(iv, 1).copyOfRange(11, 12))
     }
