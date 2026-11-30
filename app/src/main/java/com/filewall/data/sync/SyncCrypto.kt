@@ -41,31 +41,6 @@ object SyncCrypto {
     }
 
 
-    /** File-to-file variant for large media. Memory use is bounded by the stream buffer. */
-    fun encryptFile(source: File, destination: File, passphrase: CharArray) {
-        val salt = ByteArray(SALT_LENGTH).also { SecureRandom().nextBytes(it) }
-        val key = deriveKey(passphrase, salt)
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
-        destination.parentFile?.mkdirs()
-        FileInputStream(source).use { input ->
-            FileOutputStream(destination).use { output ->
-                output.write(salt)
-                output.write(cipher.iv)
-                val buffer = ByteArray(STREAM_BUFFER_SIZE)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (count == 0) continue
-                    val encrypted = cipher.update(buffer, 0, count)
-                    if (encrypted != null && encrypted.isNotEmpty()) output.write(encrypted)
-                }
-                val final = cipher.doFinal()
-                if (final.isNotEmpty()) output.write(final)
-                output.fd.sync()
-            }
-        }
-    }
-
     /**
      * Portable streaming envelope shared with iOS and Web:
      * "FWIOS002", then records [type:1][length:4 BE][AES-GCM combined].
