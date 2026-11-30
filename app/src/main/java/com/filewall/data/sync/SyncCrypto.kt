@@ -78,6 +78,7 @@ object SyncCrypto {
         FileInputStream(source).use { input ->
             FileOutputStream(destination).use { output ->
                 output.write(CHUNKED_MAGIC)
+                output.write(salt)
                 var index = 0L
                 val buffer = ByteArray(CHUNK_SIZE)
                 while (true) {
