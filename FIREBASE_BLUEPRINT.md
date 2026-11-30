@@ -348,13 +348,16 @@ Firebase rules + at-rest encryption make files **private to the account**, but G
 anyone with project admin) *can* read them. FileWall is an encrypted vault, so the honest
 recommendation is client-side encryption on top:
 
-- **Tier A — zero-knowledge (recommended).** Encrypt bytes on-device before upload with the
-  app's existing AES-GCM/CTR crypto. Storage holds **ciphertext**; Firestore holds metadata +
-  the wrapped data key. **Do not store public `downloadUrl`s** — fetch with authenticated
-  `getData()`/`getBytes()` gated by rules, and decrypt locally. Cross-device key availability:
-  derive the vault key from the user's passphrase (PBKDF2, as in `BACKUP_FORMAT.md`) or store a
-  **passphrase-wrapped** data key in Firestore so any device that knows the passphrase can
-  unwrap it. Google never sees plaintext or the key.
+- **Tier A — zero-knowledge (implemented for cloud sync).** Each platform derives a 256-bit
+  AES key from the sync passphrase using PBKDF2-HMAC-SHA256 (210,000 iterations) and a fresh
+  16-byte per-file salt. The portable `FWIOS002` envelope is: 8-byte magic, 16-byte salt,
+  then ordered records `[type:1][length:4-byte big-endian][nonce:12][ciphertext][GCM tag:16]`.
+  Each record authenticates its type and 64-bit big-endian index as AES-GCM additional data.
+  Data records carry at most 1 MiB; a final authenticated empty record detects truncation.
+  Android, iOS and Web use this same layout. Old single-envelope `[salt][nonce][ciphertext+tag]`
+  blobs remain readable. Do not store public `downloadUrl`s; fetch through authenticated
+  Storage requests and decrypt locally. New native clients encrypt/decrypt from staging files;
+  Web uses Blob slices and resumable uploads.
 - **Tier B — server-readable (simpler, matches "store download URLs").** Files stored as-is,
   access controlled purely by rules; you may keep `downloadUrl`s. Seamless, but Google can read
   the files and a leaked URL is a leak. Acceptable only if you consciously drop the
