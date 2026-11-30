@@ -26,7 +26,13 @@ class FirebaseAuthManager(private val context: Context) {
 
     private val webClientId = FirebaseGate.webClientId(context)
 
+    val isConfigured: Boolean
+        get() = FirebaseGate.isConfigured && webClientId.isNotBlank()
+
     private val client: GoogleSignInClient by lazy {
+        check(isConfigured) {
+            "Firebase or the Google Web client ID is missing. Check firebase.xml."
+        }
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(webClientId)   // the ID token is what Firebase Auth consumes
             .requestEmail()
@@ -35,7 +41,13 @@ class FirebaseAuthManager(private val context: Context) {
     }
 
     /** Hand this to an Activity result launcher to start Google Sign-In. */
-    val signInIntent: Intent get() = client.signInIntent
+    val signInIntent: Intent
+        get() {
+            check(isConfigured) {
+                "Firebase or the Google Web client ID is missing. Check firebase.xml."
+            }
+            return client.signInIntent
+        }
 
     /** The current Firebase uid, or null when signed out. */
     val uid: String? get() = FirebaseAuth.getInstance().currentUser?.uid
@@ -52,6 +64,9 @@ class FirebaseAuthManager(private val context: Context) {
 
     /** Turns the sign-in Activity result into a Firebase session; returns the resolved uid. */
     suspend fun completeSignIn(data: Intent?): String {
+        if (!isConfigured) {
+            throw IOException("Firebase or the Google Web client ID is missing. Check firebase.xml.")
+        }
         val account = try {
             GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException::class.java)
         } catch (error: ApiException) {
