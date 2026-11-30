@@ -1,5 +1,7 @@
 package com.filewall.data.firebase
 
+import android.net.Uri
+import java.io.File
 import com.filewall.data.sync.FileDoc
 import com.filewall.data.sync.FolderDoc
 import com.filewall.data.sync.SyncMappers
@@ -91,6 +93,17 @@ class FirebaseSyncManager(private val auth: FirebaseAuthManager) {
 
     suspend fun uploadBytes(fileId: String, bytes: ByteArray) {
         storage.reference.child(FileDoc.storagePath(uid(), fileId)).putBytes(bytes).await()
+    }
+
+    /** File-backed upload avoids materialising large encrypted videos in memory. */
+    suspend fun uploadFile(fileId: String, file: File) {
+        storage.reference.child(FileDoc.storagePath(uid(), fileId)).putFile(Uri.fromFile(file)).await()
+    }
+
+    /** Downloads ciphertext directly to a staging file instead of Firebase's byte-array API. */
+    suspend fun downloadFile(fileId: String, destination: File) {
+        destination.parentFile?.mkdirs()
+        storage.reference.child(FileDoc.storagePath(uid(), fileId)).getFile(destination).await()
     }
 
     suspend fun downloadBytes(fileId: String, maxBytes: Long = MAX_DOWNLOAD): ByteArray =
