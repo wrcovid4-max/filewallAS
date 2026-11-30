@@ -68,7 +68,9 @@ class SyncCoordinator(
 
     suspend fun completeSignIn(data: Intent?) {
         auth.completeSignIn(data)
-        _status.value = SyncStatus.Idle
+        // A successful Google/Firebase exchange must immediately start the
+        // first reconciliation; signing in alone previously left the cloud idle.
+        syncNow()
     }
 
     suspend fun signOut() {
