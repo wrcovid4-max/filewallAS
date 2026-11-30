@@ -105,7 +105,7 @@ object SyncCrypto {
                         updateAAD(recordAad(type.toByte(), index))
                     }
                     val clear = cipher.doFinal(body)
-                    when (type) {
+                    when (type.toByte()) {
                         DATA_RECORD -> {
                             require(clear.isNotEmpty()) { "Invalid empty data record" }
                             output.write(clear)
@@ -189,15 +189,6 @@ object SyncCrypto {
         } catch (error: Exception) {
             destination.delete()
             throw error
-        }
-    }
-
-    private fun readFully(input: java.io.InputStream, bytes: ByteArray) {
-        var offset = 0
-        while (offset < bytes.size) {
-            val count = input.read(bytes, offset, bytes.size - offset)
-            if (count <= 0) throw IllegalArgumentException("Sync payload is truncated")
-            offset += count
         }
     }
 
