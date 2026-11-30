@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -146,9 +148,17 @@ class SyncCoordinator(
                         repository.upsertRemoteItem(SyncMappers.toVaultItem(doc))
                         if (passphrase != null && doc.status == FileDoc.STATUS_READY) {
                             runCatching {
-                                val cipher = sync.downloadBytes(id)
-                                val plain = SyncCrypto.decrypt(cipher, passphrase)
-                                repository.writeIncomingBlob(SyncMappers.toVaultItem(doc), plain)
+                                val staging = File(context.cacheDir, "sync-staging").apply { mkdirs() }
+                                val encryptedFile = File(staging, "$id.download.enc")
+                                val plaintextFile = File(staging, "$id.download.plain")
+                                try {
+                                    sync.downloadFile(id, encryptedFile)
+                                    SyncCrypto.decryptFile(encryptedFile, plaintextFile, passphrase)
+                                    repository.writeIncomingBlobFromFile(SyncMappers.toVaultItem(doc), plaintextFile)
+                                } finally {
+                                    encryptedFile.delete()
+                                    plaintextFile.delete()
+                                }
                             }.onFailure { bytesSkipped++ }
                         } else {
                             bytesSkipped++
@@ -162,10 +172,18 @@ class SyncCoordinator(
                         localItems.firstOrNull { it.id == id }?.let { item ->
                             val checksum = passphrase?.let { pp ->
                                 runCatching {
-                                    val plain = repository.plaintextBlobBytes(item)
-                                    val cipher = SyncCrypto.encrypt(plain, pp)
-                                    sync.uploadBytes(id, cipher)
-                                    sha256(cipher)
+                                    val staging = File(context.cacheDir, "sync-staging").apply { mkdirs() }
+                                    val plaintextFile = File(staging, "$id.upload.plain")
+                                    val encryptedFile = File(staging, "$id.upload.enc")
+                                    try {
+                                        repository.decryptBlobToFile(item, plaintextFile)
+                                        SyncCrypto.encryptFile(plaintextFile, encryptedFile, pp)
+                                        sync.uploadFile(id, encryptedFile)
+                                        sha256(encryptedFile)
+                                    } finally {
+                                        plaintextFile.delete()
+                                        encryptedFile.delete()
+                                    }
                                 }.getOrNull()
                             } ?: run { bytesSkipped++; null }
                             sync.pushFile(
@@ -183,10 +201,19 @@ class SyncCoordinator(
                             repository.hasLocalBlob(item)
                         ) {
                             runCatching {
-                                val plain = repository.plaintextBlobBytes(item)
-                                val cipher = SyncCrypto.encrypt(plain, passphrase)
-                                sync.uploadBytes(id, cipher)
-                                sync.pushFile(item, sha256(cipher))
+                                val staging = File(context.cacheDir, "sync-staging").apply { mkdirs() }
+                                val plaintextFile = File(staging, "$id.upload.plain")
+                                val encryptedFile = File(staging, "$id.upload.enc")
+                                try {
+                                    repository.decryptBlobToFile(item, plaintextFile)
+                                    SyncCrypto.encryptFile(plaintextFile, encryptedFile, passphrase)
+                                    sync.uploadFile(id, encryptedFile)
+                                    sync.pushFile(item, sha256(encryptedFile))
+                                    pushed++
+                                } finally {
+                                    plaintextFile.delete()
+                                    encryptedFile.delete()
+                                }
                                 pushed++
                             }.onFailure { error ->
                                 _status.value = SyncStatus.Error(error.message ?: "File upload failed")
@@ -245,8 +272,18 @@ class SyncCoordinator(
         }
     }
 
-    private fun sha256(bytes: ByteArray): String =
-        "sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        }
+        return "sha256:" + digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     private companion object {
         const val LAST_SYNC_KEY = "last_sync_at"
