@@ -1,6 +1,6 @@
 package com.filewall.data.sync
 
-import java.security.SecureRandom
+import java.io.File\nimport java.io.FileInputStream\nimport java.io.FileOutputStream\nimport javax.crypto.CipherInputStream\nimport java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -34,6 +34,66 @@ object SyncCrypto {
         }
         val body = cipher.doFinal(plaintext)
         return salt + cipher.iv + body
+    }
+
+
+    /** File-to-file variant for large media. Memory use is bounded by the stream buffer. */
+    fun encryptFile(source: File, destination: File, passphrase: CharArray) {
+        val salt = ByteArray(SALT_LENGTH).also { SecureRandom().nextBytes(it) }
+        val key = deriveKey(passphrase, salt)
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
+        destination.parentFile?.mkdirs()
+        FileInputStream(source).use { input ->
+            FileOutputStream(destination).use { output ->
+                output.write(salt)
+                output.write(cipher.iv)
+                val buffer = ByteArray(STREAM_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    val encrypted = cipher.update(buffer, 0, count)
+                    if (encrypted != null && encrypted.isNotEmpty()) output.write(encrypted)
+                }
+                val final = cipher.doFinal()
+                if (final.isNotEmpty()) output.write(final)
+                output.fd.sync()
+            }
+        }
+    }
+
+    /** Decrypts to a private staging file; callers must not publish it unless this returns. */
+    fun decryptFile(source: File, destination: File, passphrase: CharArray) {
+        require(source.length() > SALT_LENGTH + GCM_IV_LENGTH) { "Sync payload is truncated" }
+        destination.parentFile?.mkdirs()
+        try {
+            FileInputStream(source).use { input ->
+                val salt = ByteArray(SALT_LENGTH).also { readFully(input, it) }
+                val iv = ByteArray(GCM_IV_LENGTH).also { readFully(input, it) }
+                val key = deriveKey(passphrase, salt)
+                val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+                    init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+                }
+                CipherInputStream(input, cipher).use { decrypted ->
+                    FileOutputStream(destination).use { output ->
+                        decrypted.copyTo(output, STREAM_BUFFER_SIZE)
+                        output.fd.sync()
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
+    private fun readFully(input: java.io.InputStream, bytes: ByteArray) {
+        var offset = 0
+        while (offset < bytes.size) {
+            val count = input.read(bytes, offset, bytes.size - offset)
+            if (count <= 0) throw IllegalArgumentException("Sync payload is truncated")
+            offset += count
+        }
     }
 
     fun decrypt(payload: ByteArray, passphrase: CharArray): ByteArray {
@@ -73,6 +133,6 @@ object SyncCrypto {
     private const val KEY_BITS = 256
     private const val SALT_LENGTH = 16
     private const val GCM_IV_LENGTH = 12
-    private const val GCM_TAG_BITS = 128
+    private const val GCM_TAG_BITS = 128\n    private const val STREAM_BUFFER_SIZE = 64 * 1024
     private val FINGERPRINT_SALT = ByteArray(SALT_LENGTH) { 0x46 } // constant, non-secret
 }
