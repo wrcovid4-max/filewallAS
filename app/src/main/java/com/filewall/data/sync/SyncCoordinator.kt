@@ -209,12 +209,10 @@ class SyncCoordinator(
                                     SyncCrypto.encryptFile(plaintextFile, encryptedFile, passphrase)
                                     sync.uploadFile(id, encryptedFile)
                                     sync.pushFile(item, sha256(encryptedFile))
-                                    pushed++
                                 } finally {
                                     plaintextFile.delete()
                                     encryptedFile.delete()
                                 }
-                                pushed++
                             }.onFailure { error ->
                                 _status.value = SyncStatus.Error(error.message ?: "File upload failed")
                             }
