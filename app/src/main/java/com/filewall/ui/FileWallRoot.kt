@@ -156,6 +156,11 @@ private fun FileWallScreens(
         launch { securityViewModel.messages.collect { snackbarHost.showSnackbar(it) } }
         launch { securityViewModel.consentRequests.collect { consentLauncher.launch(it) } }
 
+        // Firebase Auth restores its persisted session automatically. Reconcile
+        // once on launch so returning signed-in users receive remote changes
+        // even before making a local edit.
+        securityViewModel.syncNow(announce = false)
+
         // Push-on-mutation without a hook on every VaultRepository call site: any local edit —
         // unlocked or hidden side, files or folders — ticks this combined flow, and a change is
         // followed by a debounced sync a few seconds later once things settle. Silent
