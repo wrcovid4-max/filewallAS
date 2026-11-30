@@ -162,7 +162,7 @@ class SyncCoordinator(
                                         val local = localItems.firstOrNull { it.id == id }
                                         if (local == null || !repository.hasLocalBlob(local)) throw remoteCipherError
                                         val checksum = uploadLocalBlob(local, passphrase)
-                                        sync.pushFile(local, checksum)
+                                        sync.pushFile(SyncMappers.toVaultItem(doc), checksum)
                                     }
                                 } finally {
                                     encryptedFile.delete()
