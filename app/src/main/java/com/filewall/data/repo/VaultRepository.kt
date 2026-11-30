@@ -436,11 +436,33 @@ class VaultRepository(
 
     suspend fun findFolder(id: String): VaultFolder? = withContext(Dispatchers.IO) { dao.findFolder(id) }
 
-    /** Plaintext payload for portable cloud encryption; device-specific Keystore ciphertext never leaves this device. */
-    suspend fun plaintextBlobBytes(item: VaultItem): ByteArray = withContext(Dispatchers.IO) {
-        val output = ByteArrayOutputStream()
-        crypto.decrypt(blobFor(item), output)
-        output.toByteArray()
+    /** Decrypts a local blob to a private staging file without buffering the entire file. */
+    suspend fun decryptBlobToFile(item: VaultItem, destination: File) = withContext(Dispatchers.IO) {
+        destination.parentFile?.mkdirs()
+        try {
+            destination.outputStream().use { output -> crypto.decrypt(blobFor(item), output) }
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
+    /** Re-encrypts a staged plaintext file with this device's Keystore key, using bounded memory. */
+    suspend fun writeIncomingBlobFromFile(item: VaultItem, plaintext: File) = withContext(Dispatchers.IO) {
+        val destination = File(blobDir, item.blobName)
+        val temporary = File(blobDir, "${item.id}.incoming")
+        try {
+            plaintext.inputStream().use { input ->
+                temporary.outputStream().use { output -> crypto.encrypt(input, output) }
+            }
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+        } catch (error: Exception) {
+            temporary.delete()
+            throw error
+        }
     }
 
     suspend fun hasLocalBlob(item: VaultItem): Boolean = withContext(Dispatchers.IO) {
