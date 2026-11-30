@@ -1,6 +1,10 @@
 package com.filewall.data.sync
 
-import java.io.File\nimport java.io.FileInputStream\nimport java.io.FileOutputStream\nimport javax.crypto.CipherInputStream\nimport java.security.SecureRandom
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import javax.crypto.CipherInputStream
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -133,6 +137,7 @@ object SyncCrypto {
     private const val KEY_BITS = 256
     private const val SALT_LENGTH = 16
     private const val GCM_IV_LENGTH = 12
-    private const val GCM_TAG_BITS = 128\n    private const val STREAM_BUFFER_SIZE = 64 * 1024
+    private const val GCM_TAG_BITS = 128
+    private const val STREAM_BUFFER_SIZE = 64 * 1024
     private val FINGERPRINT_SALT = ByteArray(SALT_LENGTH) { 0x46 } // constant, non-secret
 }
