@@ -10,6 +10,7 @@ import com.filewall.model.FileCategory
 import com.filewall.model.FolderWithCount
 import com.filewall.model.StorageBreakdown
 import com.filewall.model.VaultFolder
+import com.filewall.model.VaultComment
 import com.filewall.model.VaultItem
 import com.filewall.data.media.ThumbnailFactory
 import com.filewall.data.media.VaultDataSource
@@ -73,6 +74,30 @@ class VaultRepository(
             }
         }
         StorageBreakdown(photo, video, doc, other)
+    }
+
+    // -------------------------------------------------------------- comments
+
+    fun observeComments(itemId: String): Flow<List<VaultComment>> = dao.observeComments(itemId)
+
+    suspend fun addComment(itemId: String, body: String) = withContext(Dispatchers.IO) {
+        val cleaned = body.trim()
+        require(cleaned.isNotEmpty()) { "A comment cannot be empty" }
+        dao.insertComment(VaultComment(itemId = itemId, body = cleaned, createdAt = System.currentTimeMillis()))
+    }
+
+    /** Export every document comment as quoted CSV, preserving commas and line breaks. */
+    suspend fun commentsCsv(): String = withContext(Dispatchers.IO) {
+        val names = dao.allItems().associate { it.id to it.name }
+        fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+        buildString {
+            append("Document,Comment,Created At (UTC)\r\n")
+            dao.allComments().forEach { comment ->
+                val name = names[comment.itemId] ?: return@forEach
+                append(csv(name)).append(',').append(csv(comment.body)).append(',')
+                append(csv(java.time.Instant.ofEpochMilli(comment.createdAt).toString())).append("\r\n")
+            }
+        }
     }
 
     // ------------------------------------------------------------------ import
