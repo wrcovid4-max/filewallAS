@@ -97,6 +97,15 @@ data class VaultItem(
             extension.equals("pdf", ignoreCase = true)
 }
 
+/** A timestamped note attached to a document in the vault. */
+@Entity(tableName = "vault_comments", indices = [Index("itemId"), Index("createdAt")])
+data class VaultComment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val itemId: String,
+    val body: String,
+    val createdAt: Long,
+)
+
 /** A user-made folder. Colour is an index into [FolderPalette]. */
 @Entity(tableName = "vault_folders", indices = [Index("hidden")])
 data class VaultFolder(
