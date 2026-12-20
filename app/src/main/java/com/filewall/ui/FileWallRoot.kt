@@ -55,6 +55,7 @@ import com.filewall.ui.storage.StorageSheet
 import com.filewall.di.AppContainer
 import com.filewall.model.VaultFilter
 import com.filewall.model.VaultItem
+import com.filewall.model.VaultComment
 import com.filewall.ui.common.VaultHeader
 import com.filewall.ui.hidden.HiddenGate
 import com.filewall.ui.security.SecurityScreen
@@ -124,6 +125,11 @@ private fun FileWallScreens(
     var tab by remember { mutableStateOf(Tab.VAULT) }
     var searchRequest by remember { mutableIntStateOf(0) }
     var viewerItem by remember { mutableStateOf<VaultItem?>(null) }
+    val viewerCommentsFlow = remember(viewerItem?.id) {
+        viewerItem?.let { container.repository.observeComments(it.id) }
+            ?: kotlinx.coroutines.flow.flowOf(emptyList<VaultComment>())
+    }
+    val viewerComments by viewerCommentsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     var viewerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(viewerOpen) { onFileOpenChange(viewerOpen) }
     var showStorage by remember { mutableStateOf(false) }
@@ -143,6 +149,22 @@ private fun FileWallScreens(
     ) { uri ->
         val item = viewerItem
         if (uri != null && item != null) vaultViewModel.export(item, uri)
+    }
+
+    val commentsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val csv = container.repository.commentsCsv()
+                context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    ?: error("Could not open the selected destination")
+            }.onSuccess {
+                snackbarHost.showSnackbar("Comments CSV exported")
+            }.onFailure {
+                snackbarHost.showSnackbar("Could not export comments: " + (it.message ?: "unknown error"))
+            }
+        }
     }
 
     // Drive occasionally needs an Activity to collect scope consent. The result carries no
@@ -393,6 +415,9 @@ private fun FileWallScreens(
             onRename = { viewerDialog = ViewerDialog.Rename },
             onDelete = { viewerDialog = ViewerDialog.Delete },
             onOpenExternally = { scope.launch { openExternally(context, container, item) } },
+            comments = viewerComments,
+            onAddComment = { body -> scope.launch { container.repository.addComment(item.id, body) } },
+            onExportComments = { commentsExportLauncher.launch("FileWall-comments.csv") },
         )
 
         when (viewerDialog) {
