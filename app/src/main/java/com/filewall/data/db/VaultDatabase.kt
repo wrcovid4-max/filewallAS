@@ -10,6 +10,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.filewall.model.FileCategory
 import com.filewall.model.VaultFolder
+import com.filewall.model.VaultComment
 import com.filewall.model.VaultItem
 
 class Converters {
@@ -22,8 +23,8 @@ class Converters {
 }
 
 @Database(
-    entities = [VaultItem::class, VaultFolder::class],
-    version = 3,
+    entities = [VaultItem::class, VaultFolder::class, VaultComment::class],
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -58,9 +59,18 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 adds timestamped comments without changing existing vault rows. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS vault_comments (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, itemId TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vault_comments_itemId ON vault_comments(itemId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vault_comments_createdAt ON vault_comments(createdAt)")
+            }
+        }
+
         fun create(context: Context): VaultDatabase =
             Room.databaseBuilder(context.applicationContext, VaultDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
