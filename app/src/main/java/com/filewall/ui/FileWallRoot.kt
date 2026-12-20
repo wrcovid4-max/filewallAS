@@ -416,6 +416,7 @@ private fun FileWallScreens(
             onDelete = { viewerDialog = ViewerDialog.Delete },
             onOpenExternally = { scope.launch { openExternally(context, container, item) } },
             comments = viewerComments,
+            locationOnDevice = container.repository.locationOnDevice(item),
             onAddComment = { body -> scope.launch { container.repository.addComment(item.id, body) } },
             onExportComments = { commentsExportLauncher.launch("FileWall-comments.csv") },
         )
