@@ -105,7 +105,7 @@ fun ConvertScreen(repository: VaultRepository, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Convert", style = MaterialTheme.typography.headlineMedium)
+        Text("Convert Files", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Converts happen on your phone, free, with no internet. Results are saved to your vault.",
             style = MaterialTheme.typography.bodyMedium,
