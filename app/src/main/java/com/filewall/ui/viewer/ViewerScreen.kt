@@ -192,6 +192,9 @@ fun ViewerScreen(
                             // status and navigation bars itself, so nothing is subtracted here (doing so
                             // left a blank band at the bottom and cut the last page short).
                             stageHeight
+                        } else if (item.category == FileCategory.VIDEO && !detailsVisible) {
+                            // In video fullscreen, expand the player to the full viewer stage.
+                            stageHeight
                         } else {
                             LocalConfiguration.current.screenHeightDp.dp * 0.6f
                         }
