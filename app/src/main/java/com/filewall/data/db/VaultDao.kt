@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.filewall.model.FileCategory
 import com.filewall.model.VaultFolder
+import com.filewall.model.VaultComment
 import com.filewall.model.VaultItem
 import kotlinx.coroutines.flow.Flow
 
@@ -108,6 +109,17 @@ interface VaultDao {
 
     @Query("UPDATE vault_items SET archived = :archived, updatedAt = :timestamp WHERE id IN (:ids)")
     suspend fun setItemsArchived(ids: List<String>, archived: Boolean, timestamp: Long)
+
+    // -------------------------------------------------------------- comments
+
+    @Query("SELECT * FROM vault_comments WHERE itemId = :itemId ORDER BY createdAt DESC")
+    fun observeComments(itemId: String): Flow<List<VaultComment>>
+
+    @Query("SELECT * FROM vault_comments ORDER BY createdAt ASC")
+    suspend fun allComments(): List<VaultComment>
+
+    @Insert
+    suspend fun insertComment(comment: VaultComment): Long
 
     // ---------------------------------------------------------------- folders
 
