@@ -45,6 +45,8 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.filewall.R
 import com.filewall.model.FileCategory
 import com.filewall.model.VaultItem
+import com.filewall.model.VaultComment
 import com.filewall.ui.common.stringResourceSafe
 import com.filewall.ui.theme.ViewerPurple
 import com.filewall.util.formatBytes
@@ -97,6 +100,9 @@ fun ViewerScreen(
     onDelete: () -> Unit,
     onOpenExternally: () -> Unit,
     modifier: Modifier = Modifier,
+    comments: List<VaultComment> = emptyList(),
+    onAddComment: (String) -> Unit = {},
+    onExportComments: () -> Unit = {},
 ) {
     var image by remember(item.id) { mutableStateOf<ImageBitmap?>(null) }
     var loading by remember(item.id) { mutableStateOf(item.category == FileCategory.PHOTO) }
@@ -345,6 +351,9 @@ fun ViewerScreen(
                     onMove = onMove,
                     onRename = onRename,
                     onDelete = onDelete,
+                    comments = comments,
+                    onAddComment = onAddComment,
+                    onExportComments = onExportComments,
                     scrollable = false,
                 )
             }
@@ -379,6 +388,9 @@ private fun ItemDetailsCard(
     onMove: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    comments: List<VaultComment>,
+    onAddComment: (String) -> Unit,
+    onExportComments: () -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = true,
 ) {
@@ -471,6 +483,54 @@ private fun ItemDetailsCard(
             }
             OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
                 Text(stringResourceSafe(R.string.action_delete), maxLines = 1)
+            }
+        }
+        if (item.category == FileCategory.DOC) {
+            Spacer(Modifier.height(22.dp))
+            DocumentCommentsSection(comments, onAddComment, onExportComments)
+        }
+    }
+}
+
+@Composable
+private fun DocumentCommentsSection(
+    comments: List<VaultComment>,
+    onAddComment: (String) -> Unit,
+    onExportComments: () -> Unit,
+) {
+    var draft by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth()) {
+        Text("Comments", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Add a note about this document") },
+            minLines = 2,
+            maxLines = 4,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { onAddComment(draft.trim()); draft = "" },
+                enabled = draft.isNotBlank(),
+                modifier = Modifier.weight(1f),
+            ) { Text("Add comment") }
+            OutlinedButton(onClick = onExportComments, modifier = Modifier.weight(1f)) {
+                Text("Export all CSV")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (comments.isEmpty()) {
+            Text("No comments yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            comments.forEach { comment ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(comment.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(3.dp))
+                    Text(formatTimestamp(comment.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
