@@ -494,6 +494,10 @@ class VaultRepository(
         blobFor(item).isFile
     }
 
+    /** Absolute on-device path to the encrypted vault blob, or a clear unavailable state. */
+    fun locationOnDevice(item: VaultItem): String =
+        blobFor(item).takeIf { it.isFile }?.absolutePath ?: "Not available"
+
     /** Receives bytes decrypted with the portable sync passphrase, then seals them with this device's Keystore key. */
     suspend fun writeIncomingBlob(item: VaultItem, plaintext: ByteArray) = withContext(Dispatchers.IO) {
         File(blobDir, item.blobName).outputStream().use { output ->
