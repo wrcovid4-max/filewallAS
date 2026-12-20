@@ -101,6 +101,7 @@ fun ViewerScreen(
     onOpenExternally: () -> Unit,
     modifier: Modifier = Modifier,
     comments: List<VaultComment> = emptyList(),
+    locationOnDevice: String = "Not available",
     onAddComment: (String) -> Unit = {},
     onExportComments: () -> Unit = {},
 ) {
@@ -352,6 +353,7 @@ fun ViewerScreen(
                     onRename = onRename,
                     onDelete = onDelete,
                     comments = comments,
+                    locationOnDevice = locationOnDevice,
                     onAddComment = onAddComment,
                     onExportComments = onExportComments,
                     scrollable = false,
@@ -389,6 +391,7 @@ private fun ItemDetailsCard(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     comments: List<VaultComment>,
+    locationOnDevice: String,
     onAddComment: (String) -> Unit,
     onExportComments: () -> Unit,
     modifier: Modifier = Modifier,
@@ -414,6 +417,7 @@ private fun ItemDetailsCard(
 
         OverviewField("Type", item.typeLabel())
         OverviewField("Location", if (item.hidden) "Hidden vault" else "FileWall vault")
+        OverviewField("Location On Device", locationOnDevice)
         Row(Modifier.fillMaxWidth()) {
             OverviewField("Size", formatBytes(item.sizeBytes), Modifier.weight(1f))
             OverviewField(
@@ -485,10 +489,8 @@ private fun ItemDetailsCard(
                 Text(stringResourceSafe(R.string.action_delete), maxLines = 1)
             }
         }
-        if (item.category == FileCategory.DOC) {
-            Spacer(Modifier.height(22.dp))
-            DocumentCommentsSection(comments, onAddComment, onExportComments)
-        }
+        Spacer(Modifier.height(22.dp))
+        DocumentCommentsSection(comments, onAddComment, onExportComments)
     }
 }
 
@@ -506,7 +508,7 @@ private fun DocumentCommentsSection(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Add a note about this document") },
+            placeholder = { Text("Add a comment about this file") },
             minLines = 2,
             maxLines = 4,
         )
