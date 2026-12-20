@@ -91,7 +91,7 @@ class VaultRepository(
         val names = dao.allItems().associate { it.id to it.name }
         fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
         buildString {
-            append("Document,Comment,Created At (UTC)\r\n")
+            append("File,Comment,Created At (UTC)\r\n")
             dao.allComments().forEach { comment ->
                 val name = names[comment.itemId] ?: return@forEach
                 append(csv(name)).append(',').append(csv(comment.body)).append(',')
